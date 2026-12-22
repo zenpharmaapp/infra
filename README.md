@@ -1,5 +1,7 @@
 # zen-infra — Implementation Guide
 
+# comment added for testing
+
 ![Infra Setup](docs/architecture.jpg)
 
 This guide walks you through setting up the zen-pharma infrastructure on your own AWS account from scratch using this repository. Follow each section in order.
@@ -223,15 +225,15 @@ EKS cluster is ready for Stage 2 (install NGINX Ingress, ArgoCD, ESO)
 
 ### Security Design Decisions
 
-| Decision | Why |
-|---|---|
-| Worker nodes in private subnets | Nodes not reachable from internet; only NLB is public |
-| RDS in private subnets | Database never exposed to internet; only EKS nodes can connect (port 5432 via SG rule) |
-| No static AWS keys in GitHub CI | GitHub Actions uses OIDC; credentials are short-lived (1 hour) and scoped to specific repos |
-| IRSA for pods | Pods never hold AWS credentials; they exchange a projected K8s token for short-lived STS credentials |
-| Secrets Manager (not ConfigMap) | DB passwords and JWT secret never live in Git or Kubernetes config; ESO syncs them at runtime |
-| ECR scan on push | Every image is automatically scanned for CVEs when pushed; results visible in ECR console |
-| S3 state with versioning | Terraform state is versioned — accidental corruption can be rolled back |
+| Decision                        | Why                                                                                                  |
+| ------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| Worker nodes in private subnets | Nodes not reachable from internet; only NLB is public                                                |
+| RDS in private subnets          | Database never exposed to internet; only EKS nodes can connect (port 5432 via SG rule)               |
+| No static AWS keys in GitHub CI | GitHub Actions uses OIDC; credentials are short-lived (1 hour) and scoped to specific repos          |
+| IRSA for pods                   | Pods never hold AWS credentials; they exchange a projected K8s token for short-lived STS credentials |
+| Secrets Manager (not ConfigMap) | DB passwords and JWT secret never live in Git or Kubernetes config; ESO syncs them at runtime        |
+| ECR scan on push                | Every image is automatically scanned for CVEs when pushed; results visible in ECR console            |
+| S3 state with versioning        | Terraform state is versioned — accidental corruption can be rolled back                              |
 
 ---
 
@@ -241,11 +243,11 @@ Ensure the following tools are installed on your local machine before starting.
 
 ### Required Tools
 
-| Tool | Minimum Version | Install |
-|---|---|---|
-| Terraform | 1.10.0+ | https://developer.hashicorp.com/terraform/install |
-| AWS CLI | 2.x | https://docs.aws.amazon.com/cli/latest/userguide/install-cliv2.html |
-| Git | 2.x | https://git-scm.com/downloads |
+| Tool      | Minimum Version | Install                                                             |
+| --------- | --------------- | ------------------------------------------------------------------- |
+| Terraform | 1.10.0+         | https://developer.hashicorp.com/terraform/install                   |
+| AWS CLI   | 2.x             | https://docs.aws.amazon.com/cli/latest/userguide/install-cliv2.html |
+| Git       | 2.x             | https://git-scm.com/downloads                                       |
 
 ### Verify Installations
 
@@ -297,6 +299,7 @@ zen-infra/
 ```
 
 **Key design decisions:**
+
 - **Directory-per-environment** (`envs/dev`, `envs/qa`, `envs/prod`) — complete isolation, separate state files, different resource sizing per environment
 - **Shared modules** — all environments call the same modules with different input values
 - **No `terraform.tfvars`** — secrets are never stored on disk, passed at runtime from GitHub Secrets
@@ -310,6 +313,7 @@ zen-infra/
 For the initial bootstrap (before OIDC is set up via Terraform), you need an IAM user with programmatic access.
 
 Go to **AWS Console → IAM → Users → Create user**:
+
 - Username: `terraform-ci`
 - Access type: Programmatic access
 - Permissions: Attach the following managed policies:
@@ -409,6 +413,7 @@ You need to update four files to point to your S3 bucket and GitHub username.
 Update the bucket name in all three environment backend files:
 
 **`envs/dev/backend.tf`**
+
 ```hcl
 terraform {
   backend "s3" {
@@ -477,14 +482,15 @@ Go to your fork on GitHub:
 
 Add the following secrets:
 
-| Secret Name | Value | Description |
-|---|---|---|
-| `AWS_ACCESS_KEY_ID` | Your IAM user access key ID | AWS authentication for Terraform |
+| Secret Name             | Value                           | Description                      |
+| ----------------------- | ------------------------------- | -------------------------------- |
+| `AWS_ACCESS_KEY_ID`     | Your IAM user access key ID     | AWS authentication for Terraform |
 | `AWS_SECRET_ACCESS_KEY` | Your IAM user secret access key | AWS authentication for Terraform |
-| `DEV_DB_PASSWORD` | A strong password (min 8 chars) | RDS PostgreSQL master password |
-| `DEV_JWT_SECRET` | A long random string | JWT signing secret for the app |
+| `DEV_DB_PASSWORD`       | A strong password (min 8 chars) | RDS PostgreSQL master password   |
+| `DEV_JWT_SECRET`        | A long random string            | JWT signing secret for the app   |
 
 **Generating a strong random secret:**
+
 ```bash
 # Generate a random JWT secret
 openssl rand -hex 32
@@ -509,6 +515,7 @@ Go to your fork on GitHub:
 ### 9.2 Add Required Reviewer
 
 Under **Deployment protection rules**:
+
 - Check **Required reviewers**
 - Search for and add your GitHub username
 - Leave **Prevent self-review** unchecked (you are a solo learner)
@@ -517,6 +524,7 @@ Under **Deployment protection rules**:
 ### 9.3 What This Does
 
 When the pipeline runs after a merge to `main`:
+
 1. The `plan` job runs automatically
 2. The `apply` job starts but **pauses** — GitHub shows a "Review deployments" button
 3. You review the plan in the Actions logs
@@ -557,6 +565,7 @@ git push origin feature/initial-setup
 Go to your fork on GitHub and open a PR from `feature/initial-setup` → `main`.
 
 The **Terraform Plan** job will run automatically. After a few minutes, check the Actions tab to see the plan output. Verify:
+
 - `Plan: X to add, 0 to change, 0 to destroy`
 - No unexpected changes or errors
 
@@ -572,6 +581,7 @@ Once the plan looks correct, merge the PR. This triggers the pipeline on `main`:
 ### 10.4 Wait for Apply to Complete
 
 The apply will take **15–25 minutes** because:
+
 - EKS cluster creation: ~10 minutes
 - EKS node group provisioning: ~5 minutes
 - RDS instance creation: ~5 minutes
@@ -602,19 +612,23 @@ rds_endpoint     = "pharma-dev-postgres.xxxxxxxx.us-east-1.rds.amazonaws.com"
 ### 11.2 Verify in AWS Console
 
 **EKS:**
+
 - Go to **AWS Console → EKS → Clusters**
 - Verify `pharma-dev-cluster` is `Active`
 - Click the cluster → **Compute** tab → verify node group shows 3 nodes `Ready`
 
 **RDS:**
+
 - Go to **AWS Console → RDS → Databases**
 - Verify `pharma-dev-postgres` is `Available`
 
 **ECR:**
+
 - Go to **AWS Console → ECR → Repositories**
 - Verify 5 repositories exist: `api-gateway`, `auth-service`, `pharma-ui`, `notification-service`, `drug-catalog-service`
 
 **Secrets Manager:**
+
 - Go to **AWS Console → Secrets Manager**
 - Verify `/pharma/dev/db-credentials` and `/pharma/dev/jwt-secret` exist
 
@@ -640,47 +654,48 @@ kubectl get namespaces
 
 ### 12.1 Networking
 
-| Resource | Value | Purpose |
-|---|---|---|
-| VPC CIDR | `10.0.0.0/16` | Main network |
-| Public Subnet 1 | `10.0.1.0/24` (us-east-1a) | NAT Gateway, Load Balancers |
-| Public Subnet 2 | `10.0.2.0/24` (us-east-1b) | NAT Gateway, Load Balancers |
-| Private EKS Subnet 1 | `10.0.3.0/24` (us-east-1a) | EKS worker nodes |
-| Private EKS Subnet 2 | `10.0.4.0/24` (us-east-1b) | EKS worker nodes |
-| Private RDS Subnet 1 | `10.0.5.0/24` (us-east-1a) | RDS PostgreSQL |
-| Private RDS Subnet 2 | `10.0.6.0/24` (us-east-1b) | RDS PostgreSQL |
+| Resource             | Value                      | Purpose                     |
+| -------------------- | -------------------------- | --------------------------- |
+| VPC CIDR             | `10.0.0.0/16`              | Main network                |
+| Public Subnet 1      | `10.0.1.0/24` (us-east-1a) | NAT Gateway, Load Balancers |
+| Public Subnet 2      | `10.0.2.0/24` (us-east-1b) | NAT Gateway, Load Balancers |
+| Private EKS Subnet 1 | `10.0.3.0/24` (us-east-1a) | EKS worker nodes            |
+| Private EKS Subnet 2 | `10.0.4.0/24` (us-east-1b) | EKS worker nodes            |
+| Private RDS Subnet 1 | `10.0.5.0/24` (us-east-1a) | RDS PostgreSQL              |
+| Private RDS Subnet 2 | `10.0.6.0/24` (us-east-1b) | RDS PostgreSQL              |
 
 Worker nodes and RDS are in private subnets — no direct internet access. Outbound traffic routes through the NAT Gateway.
 
 ### 12.2 EKS Cluster
 
-| Setting | Dev Value | Notes |
-|---|---|---|
-| Cluster version | 1.33 | Update periodically |
-| Node instance type | t3.small | Cost-optimised for dev |
-| Desired nodes | 3 | Adjust based on workload |
-| Min nodes | 2 | Minimum for HA |
-| Max nodes | 4 | Auto-scaling ceiling |
-| OIDC provider | Enabled | Required for IRSA |
+| Setting            | Dev Value | Notes                    |
+| ------------------ | --------- | ------------------------ |
+| Cluster version    | 1.33      | Update periodically      |
+| Node instance type | t3.small  | Cost-optimised for dev   |
+| Desired nodes      | 3         | Adjust based on workload |
+| Min nodes          | 2         | Minimum for HA           |
+| Max nodes          | 4         | Auto-scaling ceiling     |
+| OIDC provider      | Enabled   | Required for IRSA        |
 
 ### 12.3 RDS PostgreSQL
 
-| Setting | Dev Value | Prod Value |
-|---|---|---|
-| Engine version | 15.7 | 15.7 |
-| Instance class | db.t3.micro | Larger (db.t3.medium+) |
-| Storage | 20 GB gp2 | More, with autoscaling |
-| Multi-AZ | No | Yes |
-| Backup retention | 0 days | 7 days |
-| Deletion protection | No | Yes |
-| Encryption | Yes | Yes |
-| Public access | No | No |
+| Setting             | Dev Value   | Prod Value             |
+| ------------------- | ----------- | ---------------------- |
+| Engine version      | 15.7        | 15.7                   |
+| Instance class      | db.t3.micro | Larger (db.t3.medium+) |
+| Storage             | 20 GB gp2   | More, with autoscaling |
+| Multi-AZ            | No          | Yes                    |
+| Backup retention    | 0 days      | 7 days                 |
+| Deletion protection | No          | Yes                    |
+| Encryption          | Yes         | Yes                    |
+| Public access       | No          | No                     |
 
 RDS is only accessible from EKS worker nodes via the security group — port 5432 from the EKS cluster security group only.
 
 ### 12.4 ECR Repositories
 
 All 5 repositories have:
+
 - `image_tag_mutability = MUTABLE` — allows overwriting tags (useful in dev)
 - `scan_on_push = true` — automatic vulnerability scanning on every push
 - Lifecycle policy: keep last 10 images, expire older ones automatically
@@ -690,12 +705,14 @@ All 5 repositories have:
 The IAM module creates a GitHub Actions OIDC role that allows CI/CD pipelines in `zen-pharma-frontend` and `zen-pharma-backend` to push images to ECR **without storing AWS credentials in GitHub Secrets**.
 
 How it works:
+
 1. GitHub mints a short-lived OIDC token per workflow run
 2. The workflow calls `aws-actions/configure-aws-credentials` with the role ARN
 3. AWS validates the token and issues temporary STS credentials (1 hour)
 4. CI uses these credentials to push images to ECR
 
 The role is restricted to:
+
 - Only `YOUR-GITHUB-USERNAME/zen-pharma-frontend` and `YOUR-GITHUB-USERNAME/zen-pharma-backend` repos
 - Only `main` and `develop` branches
 
@@ -837,6 +854,7 @@ aws s3api delete-bucket \
 ECR repositories cannot be destroyed if they contain images. If you recreated the stack after a destroy, images may still exist in the repos.
 
 **Fix — delete repos manually then re-run:**
+
 ```bash
 for repo in api-gateway auth-service pharma-ui notification-service drug-catalog-service; do
   aws ecr delete-repository \
@@ -882,6 +900,7 @@ kubectl get nodes
 ```
 
 Check node group IAM role has the required policies:
+
 - `AmazonEKSWorkerNodePolicy`
 - `AmazonEKS_CNI_Policy`
 - `AmazonEC2ContainerRegistryReadOnly`
@@ -891,6 +910,7 @@ These are attached automatically by Terraform. If nodes are not joining, the app
 ### Pipeline apply job is skipped
 
 The apply job only runs on:
+
 - Push/merge to `main` when `envs/dev/**` or `modules/**` files changed
 - Manual `workflow_dispatch` with `action: apply`
 
@@ -915,21 +935,21 @@ Only the IAM entity that created the cluster (the CI/CD role or your local user)
 
 ## Cost Estimate (Dev Environment)
 
-| Resource | Approximate Cost |
-|---|---|
-| EKS Cluster | ~$0.10/hour (~$72/month) |
-| 3x t3.small EC2 nodes | ~$0.06/hour (~$43/month) |
-| RDS db.t3.micro | ~$0.02/hour (~$14/month) |
-| NAT Gateway | ~$0.045/hour (~$32/month) + data transfer |
-| ECR Storage | ~$0.10/GB/month (minimal) |
-| Secrets Manager | ~$0.40/secret/month (2 secrets = ~$0.80) |
-| **Total estimate** | **~$160–180/month** |
+| Resource              | Approximate Cost                          |
+| --------------------- | ----------------------------------------- |
+| EKS Cluster           | ~$0.10/hour (~$72/month)                  |
+| 3x t3.small EC2 nodes | ~$0.06/hour (~$43/month)                  |
+| RDS db.t3.micro       | ~$0.02/hour (~$14/month)                  |
+| NAT Gateway           | ~$0.045/hour (~$32/month) + data transfer |
+| ECR Storage           | ~$0.10/GB/month (minimal)                 |
+| Secrets Manager       | ~$0.40/secret/month (2 secrets = ~$0.80)  |
+| **Total estimate**    | **~$160–180/month**                       |
 
 > **Tip for learners**: Destroy the infrastructure when not in use. EKS and NAT Gateway are the largest costs. Use the destroy pipeline at the end of each day and re-provision when needed.
 
 ---
 
-*This guide covers the dev environment. QA and prod environments follow the same setup process — create the GitHub environments with appropriate protection rules and add the corresponding secrets (`QA_DB_PASSWORD`, `QA_JWT_SECRET`, etc.).*
+_This guide covers the dev environment. QA and prod environments follow the same setup process — create the GitHub environments with appropriate protection rules and add the corresponding secrets (`QA_DB_PASSWORD`, `QA_JWT_SECRET`, etc.)._
 
 ---
 
@@ -942,4 +962,4 @@ After completing this lab you have built and deployed real infrastructure — no
 
 ---
 
-*Built with Terraform 1.10+ · GitHub Actions · AWS EKS, RDS, ECR, VPC, IAM, Secrets Manager*
+_Built with Terraform 1.10+ · GitHub Actions · AWS EKS, RDS, ECR, VPC, IAM, Secrets Manager_

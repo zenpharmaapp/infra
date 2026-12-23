@@ -8,4 +8,3 @@ terraform {
   }
 }
 
-#comment to test the commit
